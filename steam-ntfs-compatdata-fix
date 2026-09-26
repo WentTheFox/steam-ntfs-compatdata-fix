@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Proton prefixes can't live on NTFS mounted with `windows_names` (no ':' allowed,
+# so dosdevices/c: can't be created and games exit instantly). For every Steam
+# library on an NTFS (fuseblk) mount, replace steamapps/compatdata with a symlink
+# to a folder on the Linux drive. Idempotent; re-run after adding a library.
+# Close Steam before running.
+set -euo pipefail
+
+STEAM="${STEAM_DIR:-$HOME/.local/share/Steam}"
+VDF="$STEAM/steamapps/libraryfolders.vdf"
+
+if pgrep -x steam >/dev/null; then
+    echo "Steam is running; close it first." >&2
+    exit 1
+fi
+
+grep '"path"' "$VDF" | awk -F'"' '{print $4}' | while read -r lib; do
+    [ -d "$lib/steamapps" ] || { echo "skip $lib (not mounted)"; continue; }
+    fstype=$(findmnt -no FSTYPE -T "$lib")
+    case "$fstype" in fuseblk|ntfs|ntfs3) ;; *) echo "skip $lib ($fstype)"; continue ;; esac
+
+    cd="$lib/steamapps/compatdata"
+    target="$STEAM/steamapps/compatdata-$(echo "${lib#/}" | tr '/' '-')"
+    mkdir -p "$target"
+
+    if [ -L "$cd" ]; then
+        echo "ok   $lib (already linked to $(readlink "$cd"))"
+        continue
+    fi
+
+    if [ -d "$cd" ]; then
+        # Move over working prefixes (and empty non-Proton dirs); leave broken
+        # ones (no dosdevices/c:) behind so Proton builds them fresh.
+        for app in "$cd"/*/; do
+            [ -d "$app" ] || continue
+            id=$(basename "$app")
+            if [ -d "$app/pfx" ] && [ ! -e "$app/pfx/dosdevices/c:" ]; then
+                echo "     $id: broken prefix, not moved"
+                continue
+            fi
+            [ -e "$target/$id" ] || mv "$app" "$target/$id"
+        done
+        backup="$cd.ntfs-bak.$(date +%Y%m%d%H%M%S)"
+        mv "$cd" "$backup"
+        echo "     old folder kept at $backup"
+    fi
+
+    ln -s "$target" "$cd"
+    echo "fix  $lib -> $target"
+done
