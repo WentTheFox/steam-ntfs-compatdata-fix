@@ -33,6 +33,9 @@ grep '"path"' "$VDF" | awk -F'"' '{print $4}' | while read -r lib; do
         # ones (no dosdevices/c:) behind so Proton builds them fresh.
         for app in "$cd"/*/; do
             [ -d "$app" ] || continue
+            # No trailing slash: mv would follow a symlinked entry (left by
+            # an earlier per-app fix) and move its target instead of the link.
+            app="${app%/}"
             id=$(basename "$app")
             if [ -d "$app/pfx" ] && [ ! -e "$app/pfx/dosdevices/c:" ]; then
                 echo "     $id: broken prefix, not moved"
