@@ -1,0 +1,22 @@
+# Maintainer: WentTheFox <mail@went.tf>
+# The signed package repository (WentTheFox/pacman-repo, https://pacman.went.tf) builds this file from the newest
+# vX.Y.Z tag and sets pkgver/pkgrel itself; release-please keeps pkgver here current (the marker on the pkgver line).
+pkgname=steam-ntfs-compatdata-fix
+pkgver=0.1.0 # x-release-please-version
+pkgrel=1
+pkgdesc='Moves Proton compatdata off NTFS Steam libraries (windows_names blocks dosdevices/c:) onto the Linux drive'
+arch=(any)
+url='https://github.com/WentTheFox/steam-ntfs-compatdata-fix'
+license=(Unlicense)
+depends=(bash util-linux procps-ng)
+makedepends=(git)
+optdepends=('steam: the launcher whose libraries it fixes')
+source=("$pkgname::git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+package() {
+    cd "$pkgname"
+    install -Dm755 steam-ntfs-compatdata-fix -t "$pkgdir/usr/bin"
+    install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname"
+    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+}
